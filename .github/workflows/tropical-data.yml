@@ -32,20 +32,65 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - run: python fetch_data.py
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      # Not actions/deploy-pages: it gives Pages the commit SHA as the build version, and scheduled runs
+      # redeploy the same commit. Since Dec 15 2026 Pages has been marking such repeat deploys as succeeded
+      # while it keeps serving the earlier copy. Adding the run ID and attempt makes each version unique.
+      # Deploying by artifact ID also skips the name lookup that sometimes failed with "No artifacts named
+      # github-pages were found".
       - id: deployment
-        uses: actions/deploy-pages@v4
+        name: Deploy to GitHub Pages
+        uses: actions/github-script@v9
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        with:
+          script: |
+            const version = `${context.sha}-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`;
+            const { data: deployment } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              ...context.repo,
+              artifact_id: Number(process.env.ARTIFACT_ID),
+              pages_build_version: version,
+              oidc_token: await core.getIDToken(),
+            });
+            const id = deployment.id ?? version;
+            core.info(`Created deployment ${version}, ID: ${id}`);
+            const failed = ['deployment_failed', 'deployment_perms_error', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'];
+            const deadline = Date.now() + 6 * 60 * 1000;
+            while (Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+              const { data } = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{deployment_id}', {
+                ...context.repo,
+                deployment_id: id,
+              });
+              core.info(`Status: ${data.status}`);
+              if (data.status === 'succeed') {
+                const pageUrl = deployment.page_url
+                  ?? (await github.request('GET /repos/{owner}/{repo}/pages', context.repo)).data.html_url;
+                core.setOutput('page_url', pageUrl);
+                return;
+              }
+              if (failed.includes(data.status)) {
+                core.setFailed(`Pages deployment ${data.status}`);
+                return;
+              }
+            }
+            await github.request('POST /repos/{owner}/{repo}/pages/deployments/{deployment_id}/cancel', {
+              ...context.repo,
+              deployment_id: id,
+            });
+            core.setFailed('Pages deployment timed out');
 
   next:
     needs: deploy
