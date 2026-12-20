@@ -378,7 +378,7 @@
     if (!vals.length) return "";
     const hi = Math.ceil(Math.max(...vals) / 20) * 20 + 10;
     const x = (t) => L0 + t / 120 * (W - L0 - R0), y = (v) => T0 + (1 - v / hi) * (H - T0 - B0);
-    const mono = 'font-family="IBM Plex Mono, monospace" font-size="10" fill="rgba(255,255,255,.4)"';
+    const mono = 'font-family="Red Hat Mono, monospace" font-size="10" fill="rgba(255,255,255,.4)"';
     let svg = "";
     for (let v = 0; v <= hi; v += 20) svg += `<line x1="${L0}" x2="${W - R0}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.07)"/><text x="${L0 - 6}" y="${y(v) + 3}" text-anchor="end" ${mono}>${v}</text>`;
     for (let t = 0; t <= 120; t += 24) svg += `<text x="${x(t)}" y="${H - 5}" text-anchor="middle" ${mono}>${t}h</text>`;
@@ -738,7 +738,7 @@
     const wv = w ? w.obs.filter((o) => o.t >= t0 && o.t <= t1) : [];
     const lo = wv.length ? Math.floor(Math.min(0, ...wv.map((o) => o.v))) : 0, hi = wv.length ? Math.ceil(Math.max(2, ...wv.map((o) => o.v))) : 1;
     const yw = (v) => T0 + (1 - (v - lo) / (hi - lo)) * (H - T0 - B0);
-    const mono = 'font-family="IBM Plex Mono, monospace" font-size="9" fill="rgba(255,255,255,.42)"';
+    const mono = 'font-family="Red Hat Mono, monospace" font-size="9" fill="rgba(255,255,255,.42)"';
     let svg = "";
     [34, 64].forEach((k) => { if (k <= kmax) svg += `<line x1="${L0}" x2="${W - R0}" y1="${yk(k)}" y2="${yk(k)}" stroke="rgba(255,255,255,.1)" stroke-dasharray="3 3"/><text x="${L0 - 4}" y="${yk(k) + 3}" text-anchor="end" ${mono}>${k}</text>`; });
     svg += `<text x="${L0 - 4}" y="${yk(kmax) + 8}" text-anchor="end" ${mono}>kt</text>`;
